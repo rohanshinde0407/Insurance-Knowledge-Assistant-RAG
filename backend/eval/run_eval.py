@@ -1,12 +1,10 @@
-"""Standalone evaluation runner — the CI-gate entry point.
+"""Standalone evaluation runner.
 
 Runs the full evaluation against whatever documents are currently indexed and
-exits non-zero if the average factual score is below the pass threshold. A
-GitHub Actions step (or any CI) can call:
+exits non-zero if the average factual score is below the pass threshold. Run it
+from the backend/ directory:
 
     python -m eval.run_eval
-
-and fail the build on regression. Run it from the backend/ directory.
 """
 import json
 import sys
