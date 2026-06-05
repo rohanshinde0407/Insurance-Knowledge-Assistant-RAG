@@ -7,7 +7,7 @@ For each question in the eval set we run the full RAG pipeline, then:
     that the judge agrees supports it.
 
 The aggregate must clear a pass threshold; the same function backs both the UI
-view and the CI gate (see eval/run_eval.py).
+view and the standalone runner (see eval/run_eval.py).
 """
 import json
 from typing import Dict, List

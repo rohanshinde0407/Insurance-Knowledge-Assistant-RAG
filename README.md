@@ -13,7 +13,7 @@ It demonstrates the full production-RAG pipeline:
 | **Hybrid retrieval** | Combine semantic + keyword hits | Reciprocal Rank Fusion |
 | **Rerank** | Precise second pass | Gemini LLM-as-reranker (0–10 relevance) |
 | **Generate** | Plain-language answer | Gemini, **citations enforced**, refuses if not in docs |
-| **Evaluate** | Factual correctness + grounding | LLM-as-judge over a fixed test set, CI-ready gate |
+| **Evaluate** | Factual correctness + grounding | LLM-as-judge over a fixed test set |
 | **Observe** | Latency, cost, citation & failure metrics | Per-request timing + token usage persisted to **PostgreSQL**, dashboard in the UI |
 
 Stack: **FastAPI** backend (all Google AI Studio / Gemini — no heavy local ML
@@ -80,10 +80,10 @@ Open http://localhost:5173. The Vite dev server proxies `/api/*` to the backend.
    The answer shows inline `[n]` citations linking to the exact source chunks.
 3. **Evaluation** tab → runs the test set and reports factual + grounding scores.
 
-## Evaluation as a CI gate
+## Evaluation
 
-`backend/eval/eval_set.json` holds the question set. To run the gate locally
-(exits non-zero on regression):
+`backend/eval/eval_set.json` holds the question set. To run the evaluation
+locally (exits non-zero if quality drops below the threshold):
 
 ```bash
 cd backend
@@ -92,12 +92,8 @@ python -m eval.seed_fixtures   # index the committed sample policy
 python -m eval.run_eval        # run eval; non-zero exit if below threshold
 ```
 
-The pass threshold (avg factual score ≥ 0.7) lives in `app/evaluate.py`.
-
-This is wired into CI at `.github/workflows/eval.yml`: on every push/PR it seeds
-the sample policy, runs the eval, and **fails the build** if quality drops below
-the threshold. Add your key as a repo secret `GEMINI_API_KEY` (Settings → Secrets
-and variables → Actions) so the workflow can call the API.
+The pass threshold (avg factual score ≥ 0.7) lives in `app/evaluate.py`. You can
+also run it from the UI via the sidebar's "Run evaluation" button.
 
 ## How hallucination is prevented
 
@@ -125,8 +121,9 @@ backend/
     main.py        FastAPI routes
   eval/
     eval_set.json  test questions
-    run_eval.py    CI gate
+    run_eval.py    evaluation runner (non-zero exit below threshold)
+    seed_fixtures.py + fixtures/  sample policy for eval
 frontend/
   src/
-    App.jsx, api.js, components/{Upload,Chat,Evaluation}.jsx
+    App.jsx, api.js, components/{Sidebar,ChatThread,Composer,EvalModal,MetricsModal}.jsx
 ```
