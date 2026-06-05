@@ -25,6 +25,45 @@ _last_gen_at = 0.0
 _embed_lock = threading.Lock()
 _last_embed_at = 0.0
 
+# Per-request token-usage capture. The pipeline opens a bucket before a request
+# and reads it after, so cost can be computed without threading usage through
+# every function signature. Thread-local because FastAPI runs sync endpoints in
+# a worker thread and each request stays on one thread end-to-end.
+_usage = threading.local()
+
+
+def start_usage_capture() -> None:
+    _usage.bucket = {"input_tokens": 0, "output_tokens": 0, "embed_tokens": 0, "calls": 0}
+
+
+def get_usage() -> dict:
+    return getattr(_usage, "bucket", None) or {
+        "input_tokens": 0, "output_tokens": 0, "embed_tokens": 0, "calls": 0
+    }
+
+
+def _record_generate_usage(resp) -> None:
+    bucket = getattr(_usage, "bucket", None)
+    if bucket is None:
+        return
+    um = getattr(resp, "usage_metadata", None)
+    if um is not None:
+        bucket["input_tokens"] += getattr(um, "prompt_token_count", 0) or 0
+        bucket["output_tokens"] += getattr(um, "candidates_token_count", 0) or 0
+    bucket["calls"] += 1
+
+
+def _record_embed_usage(resp) -> None:
+    bucket = getattr(_usage, "bucket", None)
+    if bucket is None:
+        return
+    um = getattr(resp, "usage_metadata", None) or getattr(resp, "metadata", None)
+    if um is not None:
+        bucket["embed_tokens"] += getattr(um, "total_token_count", 0) or getattr(
+            um, "billable_character_count", 0
+        ) or 0
+    bucket["calls"] += 1
+
 
 def _throttle_generate() -> None:
     global _last_gen_at
@@ -126,6 +165,7 @@ def embed_texts(texts: List[str], *, is_query: bool) -> List[List[float]]:
             )
 
         resp = _retry(call)
+        _record_embed_usage(resp)
         out.extend([e.values for e in resp.embeddings])
     return out
 
@@ -144,7 +184,9 @@ def generate_text(prompt: str, *, system: str = "", temperature: float = 0.2) ->
             ),
         )
 
-    return (_retry(call).text or "").strip()
+    resp = _retry(call)
+    _record_generate_usage(resp)
+    return (resp.text or "").strip()
 
 
 def generate_json(prompt: str, *, system: str = "", temperature: float = 0.0) -> dict:
@@ -163,7 +205,9 @@ def generate_json(prompt: str, *, system: str = "", temperature: float = 0.0) ->
             ),
         )
 
-    raw = (_retry(call).text or "").strip()
+    resp = _retry(call)
+    _record_generate_usage(resp)
+    raw = (resp.text or "").strip()
     try:
         return json.loads(raw)
     except json.JSONDecodeError:

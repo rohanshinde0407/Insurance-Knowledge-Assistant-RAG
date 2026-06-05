@@ -38,4 +38,6 @@ export const api = {
     }).then(handle),
 
   evaluate: () => fetch("/api/evaluate", { method: "POST" }).then(handle),
+
+  metrics: () => fetch("/api/metrics").then(handle),
 };

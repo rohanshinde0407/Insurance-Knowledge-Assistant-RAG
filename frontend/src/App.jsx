@@ -4,6 +4,7 @@ import Sidebar from "./components/Sidebar";
 import ChatThread from "./components/ChatThread";
 import Composer from "./components/Composer";
 import EvalModal from "./components/EvalModal";
+import MetricsModal from "./components/MetricsModal";
 
 export default function App() {
   const [health, setHealth] = useState(null);
@@ -12,6 +13,7 @@ export default function App() {
   const [sending, setSending] = useState(false);
   const [bootError, setBootError] = useState("");
   const [showEval, setShowEval] = useState(false);
+  const [showMetrics, setShowMetrics] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   const refresh = useCallback(async () => {
@@ -71,6 +73,7 @@ export default function App() {
         onChanged={refresh}
         onNewChat={() => setMessages([])}
         onRunEval={() => setShowEval(true)}
+        onShowMetrics={() => setShowMetrics(true)}
         ready={ready}
       />
 
@@ -109,6 +112,7 @@ export default function App() {
       </div>
 
       {showEval && <EvalModal onClose={() => setShowEval(false)} ready={ready} />}
+      {showMetrics && <MetricsModal onClose={() => setShowMetrics(false)} />}
     </div>
   );
 }
