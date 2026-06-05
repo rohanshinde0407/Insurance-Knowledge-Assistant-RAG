@@ -33,9 +33,32 @@ class Settings:
 
     EVAL_SET: Path = BASE_DIR / "eval" / "eval_set.json"
 
+    # Observability — Postgres metrics store (see docker-compose.yml).
+    DATABASE_URL: str = os.getenv(
+        "DATABASE_URL", "postgresql://rag:ragpass@localhost:5432/rag_metrics"
+    )
+
+    # Approx USD price per 1M tokens, used to estimate cost-per-request. These
+    # are the AI Studio paid-tier rates; on the free tier real cost is ~$0, so
+    # treat these as an estimate (token counts are the precise signal).
+    PRICE_PER_1M = {
+        "input": float(os.getenv("PRICE_INPUT_PER_1M", "0.30")),
+        "output": float(os.getenv("PRICE_OUTPUT_PER_1M", "2.50")),
+        "embed": float(os.getenv("PRICE_EMBED_PER_1M", "0.15")),
+    }
+
     @property
     def api_key_set(self) -> bool:
         return bool(self.GEMINI_API_KEY)
+
+    def estimate_cost(self, input_tokens: int, output_tokens: int, embed_tokens: int) -> float:
+        p = self.PRICE_PER_1M
+        return round(
+            input_tokens / 1e6 * p["input"]
+            + output_tokens / 1e6 * p["output"]
+            + embed_tokens / 1e6 * p["embed"],
+            6,
+        )
 
 
 settings = Settings()

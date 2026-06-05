@@ -36,6 +36,7 @@ class HealthResponse(BaseModel):
     embed_model: str
     num_documents: int
     num_chunks: int
+    metrics_db_ok: bool = False
 
 
 class EvalCaseResult(BaseModel):

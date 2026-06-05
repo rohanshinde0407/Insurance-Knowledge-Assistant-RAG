@@ -27,6 +27,7 @@ def answer_question(query: str, sources: List[Dict]) -> Dict:
                       "questions. Please upload an insurance document first.",
             "answer_found": False,
             "used_sources": [],
+            "error": "no_documents",
         }
 
     blocks = []
@@ -47,12 +48,13 @@ def answer_question(query: str, sources: List[Dict]) -> Dict:
     try:
         data = generate_json(prompt, system=_SYSTEM, temperature=0.1)
     except QuotaExhaustedError as exc:
-        return {"answer": str(exc), "answer_found": False, "used_sources": []}
+        return {"answer": str(exc), "answer_found": False, "used_sources": [], "error": "quota"}
     except Exception:
         return {
             "answer": "I ran into an error generating the answer. Please try again.",
             "answer_found": False,
             "used_sources": [],
+            "error": "error",
         }
 
     used = data.get("used_sources") or []
@@ -61,4 +63,5 @@ def answer_question(query: str, sources: List[Dict]) -> Dict:
         "answer": str(data.get("answer", "")).strip(),
         "answer_found": bool(data.get("answer_found", False)),
         "used_sources": used,
+        "error": None,
     }

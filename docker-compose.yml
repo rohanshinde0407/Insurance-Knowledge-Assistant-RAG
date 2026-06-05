@@ -1,0 +1,24 @@
+# Postgres for request observability metrics.
+# Start it with:  docker compose up -d
+# Stop it with:   docker compose down   (add -v to also wipe the data volume)
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: rag_metrics_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: rag
+      POSTGRES_PASSWORD: ragpass
+      POSTGRES_DB: rag_metrics
+    ports:
+      - "5432:5432"
+    volumes:
+      - rag_metrics_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U rag -d rag_metrics"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+volumes:
+  rag_metrics_data:

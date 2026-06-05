@@ -9,6 +9,7 @@ export default function Sidebar({
   onChanged,
   onNewChat,
   onRunEval,
+  onShowMetrics,
   ready,
 }) {
   const [busy, setBusy] = useState(false);
@@ -91,7 +92,10 @@ export default function Sidebar({
 
         <div className="side-section">
           <button className="side-action" disabled={!ready} onClick={onRunEval}>
-            📊 Run evaluation
+            ✅ Run evaluation
+          </button>
+          <button className="side-action" onClick={onShowMetrics} style={{ marginTop: 8 }}>
+            📊 Metrics dashboard
           </button>
         </div>
 

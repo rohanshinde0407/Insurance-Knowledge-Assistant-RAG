@@ -6,6 +6,7 @@ from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse
 
+from . import metrics
 from .config import settings
 from .evaluate import run_evaluation
 from .ingest import parse_and_chunk
@@ -15,6 +16,15 @@ from .schemas import (AskRequest, AskResponse, DocumentInfo, EvalReport,
 from .store import store
 
 app = FastAPI(title="Insurance Knowledge Assistant", version="1.0.0")
+
+
+@app.on_event("startup")
+def _startup():
+    # Create the metrics table if Postgres is reachable; don't crash if it isn't.
+    try:
+        metrics.init_db()
+    except Exception:
+        pass
 
 app.add_middleware(
     CORSMiddleware,
@@ -67,6 +77,7 @@ def health():
         embed_model=settings.EMBED_MODEL,
         num_documents=len(store.documents()),
         num_chunks=store.count(),
+        metrics_db_ok=metrics.healthy(),
     )
 
 
@@ -114,9 +125,53 @@ def clear_documents():
 def ask(req: AskRequest):
     if not settings.api_key_set:
         raise HTTPException(400, "Set GEMINI_API_KEY in backend/.env before asking.")
-    if not req.question.strip():
+    question = req.question.strip()
+    if not question:
         raise HTTPException(400, "Question cannot be empty.")
-    return run_rag(req.question.strip())
+
+    try:
+        result = run_rag(question)
+    except Exception as exc:  # unexpected pipeline failure — record then surface
+        metrics.record_request({"question": question, "status": "error",
+                                 "error_type": type(exc).__name__})
+        raise
+
+    meta = result.pop("_meta", {})
+    err = meta.get("error")
+    status = "success" if err in (None, "no_documents") else err  # quota | error
+    metrics.record_request({
+        "question": question,
+        "status": status,
+        "error_type": err if status != "success" else None,
+        "total_ms": meta.get("total_ms"),
+        "retrieve_ms": meta.get("retrieve_ms"),
+        "rerank_ms": meta.get("rerank_ms"),
+        "generate_ms": meta.get("generate_ms"),
+        "input_tokens": meta.get("input_tokens", 0),
+        "output_tokens": meta.get("output_tokens", 0),
+        "embed_tokens": meta.get("embed_tokens", 0),
+        "cost_usd": settings.estimate_cost(
+            meta.get("input_tokens", 0), meta.get("output_tokens", 0),
+            meta.get("embed_tokens", 0),
+        ),
+        "num_sources": meta.get("num_sources", 0),
+        "num_cited": meta.get("num_cited", 0),
+        "answer_found": result.get("answer_found", False),
+        "grounded": result.get("answer_found", False) and meta.get("num_cited", 0) > 0,
+    })
+    return result
+
+
+@app.get("/api/metrics")
+def get_metrics(window: int = 200):
+    """Aggregated observability metrics for the dashboard."""
+    if not metrics.healthy():
+        raise HTTPException(
+            503,
+            "Metrics database is not reachable. Start it with `docker compose up -d` "
+            "from the project root.",
+        )
+    return metrics.summary(window=window)
 
 
 @app.post("/api/evaluate", response_model=EvalReport)
