@@ -1,0 +1,22 @@
+[
+  {
+    "question": "Does this policy cover accidental hospitalization?",
+    "expected": "State clearly whether hospitalization caused by an accident is covered, and mention any conditions or limits described in the policy (e.g. waiting period, sub-limits, network hospitals)."
+  },
+  {
+    "question": "What is the waiting period before I can make a claim?",
+    "expected": "The duration a policyholder must wait after the policy start date (or for specific conditions) before claims are payable, as stated in the document."
+  },
+  {
+    "question": "Which treatments or situations are excluded from coverage?",
+    "expected": "A list of the main exclusions named in the policy (e.g. pre-existing conditions during waiting period, cosmetic surgery, self-inflicted injury)."
+  },
+  {
+    "question": "How do I file a claim and what documents are required?",
+    "expected": "The claim process steps and the supporting documents the insurer requires, as described in the policy."
+  },
+  {
+    "question": "Does the policy cover overseas or international medical treatment?",
+    "expected": "Whether treatment received outside the home country is covered, with any conditions; if the documents are silent, the answer should say it is not covered/mentioned."
+  }
+]
